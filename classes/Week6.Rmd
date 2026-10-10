@@ -1,0 +1,344 @@
+---
+title: "Week6"
+author: "Johanne S. Rejsenhus"
+date: "2025-10-06"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+*Good afternoon*  
+Today we are going to work with some of the statistical concepts Anna went over yesterday. We will check for normality and implement correlation tests in R. The goal of this markdown is to play around with plotting, transorming and testing assumptions of normality and try to gain an understanding of the concepts. 
+
+
+**Structure of the markdown:**  
+Part 1:
+- Visually inspect normality of data
+- Test assumptions of normality
+- Try standardization
+- Perform correlation tests 
+
+Part 2:
+- Apply these techniques in a real data example
+
+
+Start with the first exercise, and then continue in order. Feel free to work together, and see how far you can get.   
+The important thing is to learn, not to necessarily do it all!
+________________________________________________________________________________________
+
+
+## Load the packages for today
+
+```{r}
+# Install pacman first (only once):
+install.packages("pacman")
+
+# Load and install packages:
+pacman::p_load(ggplot2, dplyr, tidyr) #So it installs the library if needed + imports it in one step.
+```
+
+# Part 1:
+For Part one we will walk through the necessary steps of making an analysis of cultural data (except making and fitting models - but that's for next week :)). 
+
+_We would like to investigate whether the personal savings ratio is larger for countries with large disposable income_
+
+## The dataset for the first part
+We are gonna work with the df_lcs dataset which is a built-in classic dataset in R, containing economic and demographic indicators for 50 countries, covering the years 1950–1960.
+
+```{r}
+df_lcs <- as.data.frame(LifeCycleSavings)
+head(df_lcs)
+```
+The dataset has 50 rows (countries) and 5 numeric variables:
+
+sr – Aggregate personal savings ratio - Average % of disposable personal income that households save.
+pop15 – % of population under age 15
+pop75 – % of population over age 75
+dpi – Real per-capita disposable income
+ddpi – Growth rate of dpi
+
+
+## Check for normality
+- Histograms
+- QQ-plots
+- Statistical normality tests
+
+
+First we plot the data to visually inspect how the data is distributed - we hope for normal distributions. 
+We use 'ggplot' to plot in r and there is so many cool plot you can make to visualise your data. If you would like to try and spice things up, go to: https://r-graph-gallery.com and look around. 
+
+```{r}
+# Now we plot the histograms of the savings ratio and the disposable income 
+
+# Savings Ratio
+ggplot(df_lcs, aes(x = sr)) + # Here we specify the aesthetics (Which is "just" specifying the x and potentially the y axis.)
+  geom_histogram(aes(y = after_stat(density)), bins = 20, fill = "lightblue", color = "black") + # Here we specify the type of plot and that it should be a density plot. 
+  geom_density(color = "red", size = 1) +
+  labs(title = "Distribution of Savings Ratio (sr)", x = "Savings Ratio", y = "Density") # And we give it a title and some axis names
+
+#Disposable income
+ggplot(df_lcs, aes(x = dpi)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 20, fill = "lightgreen", color = "black") +
+  geom_density(color = "red", size = 1) +
+  labs(title = "Distribution of Disposable Income (dpi)", x = "Disposable Income", y = "Density")
+
+```
+
+_Excercise_: Explain what you see, are the distributions normal, if not, describe how they look. sr seems approximately normal, but dpi is skewed to the left.
+
+
+## QQ plots
+The QQ-plot stands for Quantile-Quantile plot. Is plots the thoretical quantiles on the x-axis. That is the quantiles the data would have if it was perfectly normal, and then it plots the actual quantiles on the y-axis. 
+
+If you forgot, quantiles are cut points that divide your data into equal-sized groups. 
+
+```{r}
+# Now we plot the QQ-plots of the savings ratio and the disposable income 
+
+ggplot(df_lcs, aes(sample = sr)) + #For qq-plots we specify a 'sample' instead of an x or y axis
+  stat_qq(color = "blue") + # Colours 
+  stat_qq_line(color = "red") +
+  labs(title = "Q-Q Plot: Savings Ratio (sr)")
+
+ggplot(df_lcs, aes(sample = dpi)) +
+  stat_qq(color = "darkgreen") +
+  stat_qq_line(color = "red") +
+  labs(title = "Q-Q Plot: Disposable Income (dpi)")
+
+```
+
+_Exercise_: Does this fit with what you observed before when you plotted the histograms? Explain why.
+Exactly, the QQ-plots should confirm what we saw in the histograms. If the points fall approximately along the reference line, it suggests that the data is normally distributed (true for sr, not so true for dpi). If they deviate significantly from the line, it indicates non-normality.
+
+## Test for normality - Shapiro-wilk test
+
+The Shapiro-Wilk test is a statistical test used to check whether a variable is approximately normally distributed. It is one of the most common tests for normality in R. It test whether there is strong enough evidence to reject the null hypothesis, which is that the data is normal. 
+
+How It Works:
+- Null hypothesis (H₀): The data are normally distributed.
+- Alternative hypothesis (H₁): The data are not normally distributed.
+
+The test calculates a W statistic that measures how well the data’s distribution matches a normal distribution.
+
+
+```{r}
+shapiro.test(df_lcs$sr)
+shapiro.test(df_lcs$dpi)
+
+```
+
+How to interpret the results:
+Look at the p-value:
+- p > 0.05 → Fail to reject H₀ → Data can be treated as approximately normal.
+- p ≤ 0.05 → Reject H₀ → Consider non-parametric methods or transformations.
+
+W statistic:
+- W ranges from 0 to 1.
+- Values closer to 1 indicate data closer to normal.
+
+_Exercise_: Report the results for both varables, are they normal and why/why not?
+Histograms, qq-plots and the shapiro-wilk test all indicate that sr is approximately normally distributed, while dpi is not. The p-value for sr is greater than 0.05, suggesting we fail to reject the null hypothesis of normality. In contrast, the p-value for dpi is less than 0.05, suggesting that dpi is not normally distributed.
+
+## Transformation - Lets see if we can force the dpi-variable to become normal. 
+We will use log() (logarithmic) and sqrt() (square root) transformation methods and see if it helps.
+
+```{r}
+
+# Log transformation
+df_lcs$log_dpi <- log(df_lcs$dpi)
+
+# Sqrt transformation
+df_lcs$sqrt_dpi <- sqrt(df_lcs$dpi)
+
+#plot it 
+ggplot(df_lcs, aes(x = log_dpi)) +
+  geom_histogram(aes(y = ..density..), bins = 15, fill = "lightgreen", color = "black") +
+  geom_density(color = "red", size = 1) +
+  labs(title = "Distribution of Disposable Income (log)", x = "Disposable Income", y = "Density")
+
+ggplot(df_lcs, aes(x = sqrt_dpi)) +
+  geom_histogram(aes(y = ..density..), bins = 15, fill = "lightgreen", color = "black") +
+  geom_density(color = "red", size = 1) +
+  labs(title = "Distribution of Disposable Income (sqrt)", x = "Disposable Income", y = "Density")
+
+
+# test both
+shapiro.test(df_lcs$log_dpi)
+shapiro.test(df_lcs$sqrt_dpi)
+
+```
+_Excercise_: Does any of the transformations make the dpi variable normal?
+Log transformation seems to improve the normality of the dpi variable, as indicated by the histogram but the Shapiro-Wilk test still shows a p-value less than 0.05, so the data is still not normally distributed.
+
+## Standardization 
+For this simple correlation analysis, we will skip it, because the results are already interpretable. However, if we wanted to fit a statistical model (e.g., regression) to this data, standardization would be useful. This is because the model coefficients would then represent changes in standard deviations, rather than raw units, making them easier to compare across variables.
+
+This is a method that you will not have to use often, but it is important to know. 
+
+```{r}
+# This is how you standardize the data (transform to z-scores)
+scaled_data <- scale(df_lcs)
+head(scaled_data)
+
+```
+
+
+_Exercise_: Is standardized data easy to directly interpret? why/why not? (what is a unit now?)
+It depends on the context. The units are now in terms of standard deviations from the mean, which can be useful for comparing across variables but may not provide direct insight into the original scale of the data.
+
+## Correlation tests
+Now, We unfortunately do not have normally distributed data so we should use the spearman correlation test. However, for teaching purposes you will do both and report them to compare the results. 
+
+Pearson:
+Measures: Linear relationship
+Assumptions: Variables approximately normal, linear, no extreme outliers
+Use when: Data are normal and linear
+
+Spearman: 
+Measures: Monotonic relationship (rank-based)
+Assumptions: None
+Use when: Data are skewed, contain outliers, or relationship is monotonic but non-linear
+
+```{r}
+# Pearsons correlation - Assumes normality 
+
+cor.test(df_lcs$sr, df_lcs$dpi, method = "pearson")
+
+```
+_Excercise_: Report on the results. Whats the confidence interval, the p-value and the correlation and how should they be interpreted?
+You can find the APA format of reporting here: https://www.statology.org/how-to-report-pearson-correlation/ :)
+
+Pearson's correlation coefficient (r) is 0.22, indicating a weak positive linear relationship between the personal savings ratio (sr) and disposable income (dpi). The 95% confidence interval for r is [-0.06, 0.47], suggesting that the true correlation could be anywhere from a very weak negative to a moderate positive relationship. The p-value is 0.12, which is greater than the conventional alpha level of 0.05, indicating that we fail to reject the null hypothesis and that there is no statistically significant linear relationship between sr and dpi.
+
+```{r}
+# Spearman correlation - does not assume normality
+
+cor.test(df_lcs$sr, df_lcs$dpi, method = "spearman")
+
+```
+_Excercise_: Report on the results. Whats the rho and the p-value and how should they be interpreted?
+You can find the APA format of reporting Spearmans correlation here: https://www.statology.org/how-to-report-spearman-correlation/ :) 
+
+Spearman's rank correlation coefficient (rho) is 0.28, indicating a weak positive monotonic relationship between the personal savings ratio (sr) and disposable income (dpi). The p-value is 0.047, which is closely below the conventional alpha level of 0.05, suggesting that we are on the borderline of rejecting the null hypothesis. This indicates that there may be a statistically significant monotonic relationship between sr and dpi.
+
+Okay, so why do we have different result?
+
+_Excercise_: What causes the difference in the results?
+Two different correlation tests are used because they measure different types of relationships and have different assumptions. Pearson's correlation measures linear relationships and assumes normality, while Spearman's correlation measures monotonic relationships and does not assume normality.
+
+
+Well done!! now for part 2
+
+
+# Part 2:
+## Now we try and use our new knowlegde for a mini-project. For this I have made a checklist you can run through
+
+### Step 1: Understand Your Data
+- [ ] Load the dataset into R  
+- [ ] Identify which variables are relevant for your analysis  
+
+### Step 2: Explore Distributions
+- [ ] Plot density histograms for the selected variables - or maybe try some other plots (violinplots, boxplots etc.)
+- [ ] Create Q-Q plots to visually check normality  
+- [ ] Run a Shapiro-Wilk test for normality
+
+### Step 3: Standardize Variables (if needed)
+- [ ] Apply `scale()` to standardize if comparing across variables  
+
+### Step 4: Check Assumptions for Correlation
+- [ ] If variables look normally distributed → Pearson correlation  
+- [ ] If variables are not normal or have outliers → Spearman correlation  
+
+### Step 5: Run Correlation Tests
+- [ ] Compute Pearson correlation with `cor.test(x, y, method="pearson")`  
+- [ ] Compute Spearman correlation with `cor.test(x, y, method="spearman")`  
+- [ ] Interpret results  
+
+### Step 6: Interpret Results
+- [ ] Report the correlation coefficient (strength & direction of relationship)  
+- [ ] Report the p-value (evidence for/against significant relationship)  
+- [ ] Relate findings back to the research question / context of the dataset  
+
+
+You now have a lot of freedom to find a good question to test, but first lets take a look at the data :)
+
+```{r }
+df_states <- as.data.frame(state.x77)
+head(df_states)
+```
+
+What dataframe are you looking at, make a note of the column names and their meaning and discuss with your group what an interesting thing to investigate could be. 
+
+Few points of focus:
+- Try to set up your analysis like part one 
+- Remember to comment your code, so you understand whats happening. 
+- Explain whats happening along the way and report on your results
+
+Now the floor is yours ...
+
+```{r}
+# Where to begin?
+
+```
+
+
+
+# part 3
+Use the ‘divorce_margarine’ dataset from the ‘dslabs’ package to explore the relationship
+between margarine consumption and divorce rates in Maine. Visualise the data, make a
+correlation test. Report the correlation coefficient and p-value in APA format, and briefly
+discuss the results in a practical way.
+
+```{r}
+library(dslabs)
+data(divorce_margarine)
+head(divorce_margarine)
+
+# Visualize the data
+plot(divorce_margarine$margarine, divorce_margarine$divorce, 
+     xlab = "Margarine Consumption (pounds per capita)", 
+     ylab = "Divorce Rate (per 1000 people)", 
+     main = "Relationship between Margarine Consumption and Divorce Rates in Maine")
+```
+
+```{r}
+#normality testing
+# histograms
+hist(divorce_margarine$margarine, main = "Distribution of Margarine Consumption", xlab = "Margarine Consumption (pounds per capita)")
+hist(divorce_margarine$divorce, main = "Distribution of Divorce Rates", xlab = "Divorce Rate (per 1000 people)")
+
+# qq-plots
+qqnorm(divorce_margarine$margarine, main = "Q-Q Plot: Margarine Consumption")
+qqline(divorce_margarine$margarine, col = "red")
+
+qqnorm(divorce_margarine$divorce, main = "Q-Q Plot: Divorce Rates")
+qqline(divorce_margarine$divorce, col = "red")
+
+# Shapiro-Wilk tests
+shapiro.test(divorce_margarine$margarine)
+shapiro.test(divorce_margarine$divorce)
+```
+
+```{r}
+# Pearson's correlation test
+cor.test(divorce_margarine$margarine, divorce_margarine$divorce, method = "pearson")
+```
+Report the correlation coefficient and p-value in APA format, and briefly
+discuss the results in a practical way.
+
+  - Pearson's correlaion coefficient (r) is 0.99, indicating a very strong positive linear relationship between margarine consumption and divorce rates in Maine. The p-value is less than 0.001, which is highly significant, suggesting that we should reject the null hypothesis and conclude that there is a statistically significant relationship between the two variables.
+  
+  - On the other hand, it is important to note that correlation does not imply causation. The strong correlation observed here does not mean that margarine consumption causes divorce rates to increase (or vice versa). There may be other confounding factors or spurious relationships at play. Running correlation tests can be a good first step in exploring relationships between variables, but blindly interpreting the results can lead to misleading conclusions. It is crucial to consider the context and potential underlying mechanisms before drawing conclusions about causality (e.g., through the use of DAGs).
+
+
+
+
+
+
+
+
+
+
+

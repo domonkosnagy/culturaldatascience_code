@@ -1,0 +1,213 @@
+---
+title: "assignment_2"
+output: html_document
+date: "2026-10-31"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Part 1
+Use the ‘divorce_margarine’ dataset from the ‘dslabs’ package to explore the relationship
+between margarine consumption and divorce rates in Maine. Visualise the data, make a
+correlation test. Report the correlation coefficient and p-value in APA format, and briefly
+discuss the results in a practical way.
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+library(dslabs)
+library(dplyr)
+library(ggplot2)
+library(performance)
+library(dplyr)
+library(car)
+```
+
+
+```{r}
+data(divorce_margarine)
+head(divorce_margarine)
+
+#rename columns for easier reference
+divorce_margarine <- divorce_margarine %>%
+  rename(margarine = margarine_consumption_per_capita,
+         divorce = divorce_rate_maine)
+
+#visualize the data
+ggplot(divorce_margarine, aes(x = margarine, y = divorce)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE, color = "blue") +
+  labs(title = "Margarine Consumption vs Divorce Rates in Maine",
+       x = "Margarine Consumption",
+       y = "Divorce Rate")
+```
+
+```{r}
+#normality testing
+#histograms
+hist(divorce_margarine$margarine, main = "Distribution of Margarine Consumption", xlab = "Margarine Consumption")
+hist(divorce_margarine$divorce, main = "Distribution of Divorce Rates", xlab = "Divorce Rate")
+
+#qq-plots
+qqnorm(divorce_margarine$margarine, main = "Q-Q Plot: Margarine Consumption")
+qqline(divorce_margarine$margarine, col = "red")
+
+qqnorm(divorce_margarine$divorce, main = "Q-Q Plot: Divorce Rates")
+qqline(divorce_margarine$divorce, col = "red")
+
+#shapiro-Wilk tests
+shapiro.test(divorce_margarine$margarine)
+shapiro.test(divorce_margarine$divorce)
+```
+
+```{r}
+#pearson's correlation test
+cor.test(divorce_margarine$margarine,
+         divorce_margarine$divorce, method = "pearson")
+```
+
+  - Prior to conducting the correlation test, the normality of both margarine consumption and divorce rates was assessed using histograms, Q-Q plots, and Shapiro-Wilk tests. Even though the visual isnpection suggested some deviations from normal distributions, the Shapiro-Wilk tests did not indicate significant deviations from normality (p > .05 for both variables). Therefore, the assumptions for Pearson's correlation were considered to be met.
+
+  - There was a very strong positive correlation found between margarine consumption and divorce rate in Maine, r(8) = .99, 95% CI [.97, 1.00], p < .001. These result would suggest that we should reject the null hypothesis and conclude that there is a statistically significant relationship between the two variables.
+  
+  - On the other hand, it is important to note that correlation does not imply causation. The strong correlation observed here does not mean that margarine consumption causes divorce rates to increase (or vice versa). There may be other confounding factors or spurious relationships at play. Running correlation tests can be a good first step in exploring relationships between variables, but blindly interpreting the results can lead to misleading conclusions. It is crucial to consider the context and potential underlying mechanisms before drawing conclusions about causality (e.g., through the use of DAGs).
+
+# Part 2
+Work with the ‘GSSvocab’ dataset from the ‘car’ package, focusing only on the year 1978
+(subset that year and exclude missing values). 
+
+```{r}
+data <- GSSvocab
+
+data_1978 <- filter(data, year == 1978)
+data_1978 <- na.omit(data_1978)
+```
+
+Investigate how vocabulary test scores (vocab) are related to education (educ). Present the relationship in a plot, fit a regression model, and report results in APA format (coefficients, p-values, and R2), followed by a short practical interpretation.
+
+```{r}
+model1 <- lm(vocab ~ educ, data = data_1978)
+summary(model1)
+
+ggplot(data_1978, aes(x = educ, y = vocab)) +
+  geom_jitter(alpha = 0.4, width = 1, height = 1) +
+  geom_line(aes(y = predict(model1)), linewidth = 1) +
+  labs(title = "Education and Vocabulary Scores (1978)",
+       x = "Years of Education",
+       y = "Vocabulary Test Score")
+```
+
+```{r}
+#testing assumptions of linear regression
+# 1. Linearity
+check_model(model1, check = "linearity")
+
+# 2. Homoscedasticity (constant variance)
+check_model(model1, check = "homogeneity")
+
+# 3. Normality of residuals
+check_model(model1, check = "normality")
+qqnorm(residuals(model1))
+
+# 4. Outliers / influential points
+check_model(model1, check = "outliers")
+
+# 1. Linearity (Ramsey RESET test)
+lmtest::resettest(model1)
+
+# 2. Homoscedasticity (Breusch-Pagan test)
+lmtest::bptest(model1)
+
+# 3. Normality of residuals (Shapiro-Wilk test)
+shapiro.test(residuals(model1))
+
+# 4. Outliers
+car::outlierTest(model1)
+```
+
+  - Prior to interpreting the model, the assumptions of linear regressions were checked using visual and statistical tests. Linearity, homoscedasticity, and the absence of influential outliers were supported by the diagnostic plots and tests. The Shapiro-Wilk test indicated a statistically significant departure from normality of the residuals (W = .996, p < .001); however, given the large sample (N = 1,477), this test is sensitive to trivial deviations, and visual inspection of the residual density plot and qq-plot showed a distribution closely approximating the normal curve. The normality assumption was therefore considered adequately met.
+  
+  - A simple linear regression was conducted to examine whether years of education predicted vocabulary score among respondents in 1978. The model significantly improved prediction over the mean, F(1, 1475) = 597.5, p < .001, and explained approximately 28.8% of the variance in vocabulary scores (R² = .288). Education was a significant positive predictor of vocabulary, b = 0.39, SE = 0.02, t(1475) = 24.44, p < .001, indicating that each additional year of education was associated with a 0.39-point increase in vocabulary score. The intercept was 1.24 (SE = 0.20), t(1475) = 6.19, p < .001, representing the predicted vocabulary score at zero years of education. The residual standard error was 1.89, indicating that observed vocabulary scores typically differed from the model predictions by about 1.89 points.
+
+Extend the analysis by making a new model, where you include whether a person is native-
+born (nativeBorn) as a predictor. Again, visualise and model the relationship. Consider whether education and native-born status interact in predicting vocabulary, and if so, fit an interaction model. For each model, report results in APA format and explain the practical meaning.
+
+```{r}
+model2 <- lm(vocab ~ educ + nativeBorn, data = data_1978)
+summary(model2)
+
+ggplot(data_1978, aes(x = educ, y = vocab, color = nativeBorn)) +
+  geom_jitter(alpha = 0.4, width = 1, height = 1) +
+  geom_line(aes(y = predict(model2)), linewidth = 1) +
+  labs(title = "Education, Native-Born Status, and Vocabulary Scores (1978)",
+       x = "Years of Education",
+       y = "Vocabulary Test Score",
+       color = "Native-born")
+```
+```{r}
+#testing assumptions of linear regression
+# 1. Linearity
+check_model(model2, check = "linearity")
+
+# 2. Homoscedasticity (constant variance)
+check_model(model2, check = "homogeneity")
+
+# 3. Normality of residuals
+check_model(model2, check = "normality")
+qqnorm(residuals(model2))
+
+# 4. Outliers / influential points
+check_model(model2, check = "outliers")
+
+# 1. Linearity (Ramsey RESET test)
+lmtest::resettest(model2)
+
+# 2. Homoscedasticity (Breusch-Pagan test)
+lmtest::bptest(model2)
+
+# 3. Normality of residuals (Shapiro-Wilk test)
+shapiro.test(residuals(model2))
+
+# 4. Outliers
+car::outlierTest(model2)
+
+# 5. Multicollinearity
+performance::check_collinearity(model2)
+```
+
+  - Prior to interpreting the models, the assumptions of linear regression were checked using visual and statistical tests. Linearity, homoscedasticity, the absence of multicollinearity and the absence of influential outliers were supported by the diagnostic plots and tests. The Shapiro-Wilk test indicated a significant deviation from normality of the residuals (W = .997, p = .004). However, given the large sample (N = 1,477), this test is sensitive to trivial deviations, and visual inspection of the residual density plot showed a distribution closely approximating the normal curve. The normality assumption was therefore considered adequately met.
+  
+  - A multiple linear regression was conducted to examine whether years of education and native-born status predicted vocabulary score among respondents in 1978. The model significantly improved prediction over the mean, F(2, 1474) = 305.6, p < .001, and explained approximately 29.3% of the variance in vocabulary scores (R² = .293, adjusted R² = .292). Education was a significant positive predictor, b = 0.39, SE = 0.02, t(1474) = 24.50, p < .001. Native-born status was also a significant predictor, b = 0.65, SE = 0.21, t(1474) = 3.16, p = .002. The intercept was 0.63 (SE = 0.28), t(1474) = 2.27, p = .023. The residual standard error was 1.88, indicating that observed vocabulary scores typically differed from the model’s predictions by about 1.88 points.
+  
+  - Holding education constant, each additional year of education was associated with a 0.39-point higher vocabulary score, and native-born respondents scored on average 0.65 points higher than foreign-born respondents with the same level of education.   
+
+```{r}
+model3 <- lm(vocab ~ educ * nativeBorn, data = data_1978)
+summary(model3)
+
+ggplot(data_1978, aes(x = educ, y = vocab, color = nativeBorn)) +
+  geom_jitter(alpha = 0.4, width = 1, height = 1) +
+  geom_line(aes(y = predict(model3)), linewidth = 1) +
+  labs(title = "Education, Native-Born Status, and Vocabulary Scores (1978)",
+       x = "Years of Education",
+       y = "Vocabulary Test Score",
+       color = "Native-born")
+```
+
+  - To test whether the relationship between education and vocabulary differed by native-born status, an interaction term was added. The interaction model was significant, F(3, 1473) = 203.7, p < .001, R² = .293, adjusted R² = .292, but the education × native-born interaction was not, b = −0.03, SE = 0.06, t(1473) = −0.44, p = .663 (the slopes for the two groups on the plot do not seem to differ much either). The interaction model explained no more variance than the additive model, and its adjusted R² was slightly lower. The simple slope of education was 0.42 for foreign-born respondents and 0.39 for native-born respondents, a negligible difference.
+  
+  - In practical terms, the benefit of an additional year of education for vocabulary was similar for native-born and foreign-born respondents.
+
+Finally, compare the models and discuss which one performs best based on p-values and R2,
+as well as the real-world interpretability of the results.
+
+```{r}
+anova(model1, model2, model3)
+```
+
+  - The ANOVA conducted to compare the models showed that adding native-born status to the education-only model significantly improved fit, F(1, 1474) = 10.01, p = .002 (ΔRSS = 35.37; RSS reduced from 5241.8 to 5206.5). Adding the education x native-born interaction did not further improve fit, F(1, 1473) = 0.19, p = .663 (ΔRSS = 0.67). The additive model (model 2) is therefore selected as the best-fitting and simplest model.
+
+  - Being native-born is associated with a higher vocabulary score at any given level of education, but the payoff from each additional year of education is about the same for both groups.
+  
+  
+  
